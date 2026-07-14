@@ -4,7 +4,7 @@
 //! signal handlers cannot safely touch complex state. The main loop reads these
 //! flags each iteration.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicI32, Ordering};
 
 pub static SIG_ABORT: AtomicBool = AtomicBool::new(false);
 pub static SIG_NEWSIZE: AtomicBool = AtomicBool::new(false);
@@ -13,6 +13,20 @@ pub static SIG_NEWSIZE: AtomicBool = AtomicBool::new(false);
 pub static SIG_TOFFSET_USEC: AtomicI64 = AtomicI64::new(0);
 /// Time (usec since epoch) of the last SIGTSTP, 0 if not stopped.
 static SIG_TSTP_TIME_USEC: AtomicI64 = AtomicI64::new(0);
+
+/// Cursor mode: set when we return from being backgrounded and need to
+/// re-establish our cursor row (mirrors pv's `crs_needreinit`).
+pub static SIG_CRS_NEEDREINIT: AtomicI32 = AtomicI32::new(0);
+
+/// Bump the cursor-reinit counter (mirrors `pv_crs_needreinit`): add 2, cap 3.
+pub fn crs_needreinit() {
+    let mut cur = SIG_CRS_NEEDREINIT.load(Ordering::SeqCst);
+    cur += 2;
+    if cur > 3 {
+        cur = 3;
+    }
+    SIG_CRS_NEEDREINIT.store(cur, Ordering::SeqCst);
+}
 
 fn now_usec() -> i64 {
     let mut tv = libc::timeval {
@@ -47,6 +61,8 @@ extern "C" fn handle_cont(_sig: libc::c_int) {
         let delta = now_usec() - tstp;
         SIG_TOFFSET_USEC.fetch_add(delta, Ordering::SeqCst);
     }
+    // Cursor mode needs to re-establish its row after being foregrounded.
+    crs_needreinit();
 }
 
 unsafe fn install(sig: libc::c_int, handler: libc::sighandler_t) {

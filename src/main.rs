@@ -3,6 +3,7 @@
 //! Entry point: parse options, set up state, and run the transfer loop.
 //! Port of `src/main/main.c`.
 
+mod cursor;
 mod display;
 mod file;
 mod help;

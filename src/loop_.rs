@@ -2,6 +2,7 @@
 //!
 //! Port of `pv_main_loop` from `src/pv/loop.c`.
 
+use crate::cursor::{self, Cursor};
 use crate::display;
 use crate::file::next_file;
 use crate::signal;
@@ -46,16 +47,14 @@ fn tv_add_usec(val: &mut Tv, usec: i64) {
 }
 
 /// Write the assembled display string to stderr (`pv_display` output half).
-fn write_display(state: &mut PvState, display_str: &str) {
+fn write_display(state: &mut PvState, cursor: &mut Cursor, display_str: &str) {
     let mut stderr = std::io::stderr();
     if state.numeric {
         let _ = stderr.write_all(display_str.as_bytes());
         let _ = stderr.flush();
     } else if state.cursor {
-        // Best-effort cursor mode: fall back to carriage-return style.
-        let _ = stderr.write_all(display_str.as_bytes());
-        let _ = stderr.write_all(b"\r");
-        let _ = stderr.flush();
+        // Cursor mode: move to our row and repaint it in place.
+        cursor::update(state, cursor, display_str);
         state.display_visible = true;
     } else {
         let _ = stderr.write_all(display_str.as_bytes());
@@ -68,12 +67,16 @@ fn write_display(state: &mut PvState, display_str: &str) {
 /// Run the main pipe-and-display loop. Returns the exit status.
 pub fn main_loop(state: &mut PvState) -> i32 {
     let mut xfer = Transfer::new();
+    let mut cursor = Cursor::new();
 
     let mut eof_in = false;
     let mut eof_out = false;
     let mut total_written: i64 = 0;
     let mut since_last: i64 = 0;
     state.initial_offset = 0;
+
+    // Initialise cursor positioning (may disable state.cursor on failure).
+    cursor::init(state, &mut cursor);
 
     let start_time = gettimeofday();
     #[allow(unused_assignments)]
@@ -102,6 +105,9 @@ pub fn main_loop(state: &mut PvState) -> i32 {
 
     let mut fd = next_file(state, n, -1);
     if fd < 0 {
+        if state.cursor {
+            cursor::fini(state, &mut cursor);
+        }
         return state.exit_status;
     }
 
@@ -171,6 +177,9 @@ pub fn main_loop(state: &mut PvState) -> i32 {
         }
 
         if written < 0 {
+            if state.cursor {
+                cursor::fini(state, &mut cursor);
+            }
             return state.exit_status;
         }
 
@@ -192,6 +201,9 @@ pub fn main_loop(state: &mut PvState) -> i32 {
             n += 1;
             fd = next_file(state, n, fd);
             if fd < 0 {
+                if state.cursor {
+                    cursor::fini(state, &mut cursor);
+                }
                 return state.exit_status;
             }
             eof_in = false;
@@ -283,12 +295,14 @@ pub fn main_loop(state: &mut PvState) -> i32 {
         }
 
         let disp = display::format(state, elapsed, since_last, total_written);
-        write_display(state, &disp);
+        write_display(state, &mut cursor, &disp);
 
         since_last = 0;
     }
 
-    if !state.numeric && !state.no_op && state.display_visible {
+    if state.cursor {
+        cursor::fini(state, &mut cursor);
+    } else if !state.numeric && !state.no_op && state.display_visible {
         let _ = std::io::stderr().write_all(b"\n");
         let _ = std::io::stderr().flush();
     }

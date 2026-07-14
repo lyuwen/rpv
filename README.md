@@ -38,7 +38,13 @@ modifiers, and data-transfer modifiers are supported:
   `/proc` fd-watching respectively. They are not implemented; `-R` reports that
   IPC is unsupported (exit status 1) and is intentionally omitted from `-h`
   output, so pv's own remote-control tests self-skip.
-- **`-c` (cursor positioning)** falls back to carriage-return updating.
+
+`-c` (cursor positioning) **is** implemented, including the multi-instance
+coordination from pv's `cursor.c`: instances share a SysV shared-memory segment
+keyed on the controlling tty, each claims a distinct terminal row (discovered
+via the `ESC[6n` cursor-position query), and repaints only that row with
+absolute `ESC[y;1H` positioning. Terminal access is serialised with a POSIX
+write lock, falling back to a per-tty lock file under `$TMPDIR`.
 
 ## Tests
 
