@@ -1,0 +1,17 @@
+[package]
+name = "rpv"
+version = "1.6.6"
+edition = "2021"
+description = "A Rust port of pv (pipe viewer) — monitor the progress of data through a pipe"
+license = "Artistic-2.0"
+default-run = "rpv"
+
+[[bin]]
+name = "rpv"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3

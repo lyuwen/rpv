@@ -1,0 +1,61 @@
+# rpv
+
+`rpv` is a Rust port of [`pv`](https://www.ivarch.com/programs/pv.shtml) (Pipe
+Viewer) version 1.6.6 by Andrew Wood. It monitors the progress of data through a
+pipe, printing to standard error while copying standard input to standard output
+like `cat(1)`.
+
+The original C source that this port is based on lives under `thirdparty/pv/`.
+
+## Building
+
+```sh
+cargo build --release
+```
+
+The resulting binary is `target/release/rpv`.
+
+## Usage
+
+```
+Usage: rpv [OPTION] [FILE]...
+```
+
+Run `rpv -h` for the full option list. All of pv's display switches, output
+modifiers, and data-transfer modifiers are supported:
+
+- Display: `-p -t -e -I -r -a -b -T -A -F -n -q`
+- Output modifiers: `-W -D -s -l -0 -i -w -H -N -f -c`
+- Data transfer: `-L -B -C -E -S`
+- General: `-P -h -V`
+
+### Differences from the original
+
+- **`splice(2)`** is never used; transfers always go through the read/write
+  buffer (equivalent to always passing `-C`). This is always correct and keeps
+  `-A`/`-T` working.
+- **`-R` (remote control)** and **`-d` (watchfd)** rely on SysV IPC and
+  `/proc` fd-watching respectively. They are not implemented; `-R` reports that
+  IPC is unsupported (exit status 1) and is intentionally omitted from `-h`
+  output, so pv's own remote-control tests self-skip.
+- **`-c` (cursor positioning)** falls back to carriage-return updating.
+
+## Tests
+
+Two layers of tests are included:
+
+1. **Unit tests** (`cargo test --lib`) cover the number parser, the option
+   parser, and the display/format logic.
+2. **Integration tests** (`tests/integration.rs`) spawn the built binary. They
+   port pv's own `tests/000`–`tests/020` shell scripts and add many more cases
+   covering each CLI option.
+
+The original shell tests are preserved verbatim under `thirdparty/pv/tests/`,
+and an adapted runner is provided at `tests/shell/run.sh` for running them
+against the Rust binary.
+
+Run everything with:
+
+```sh
+cargo test
+```

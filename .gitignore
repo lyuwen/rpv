@@ -1,0 +1,6 @@
+/target
+Cargo.lock
+
+# Upstream pv C source — used as a reference and for the shell test runner,
+# but not distributed as part of this repository.
+/thirdparty
