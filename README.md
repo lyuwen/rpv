@@ -5,7 +5,9 @@ Viewer) version 1.6.6 by Andrew Wood. It monitors the progress of data through a
 pipe, printing to standard error while copying standard input to standard output
 like `cat(1)`.
 
-The original C source that this port is based on lives under `thirdparty/pv/`.
+This is a from-scratch port of pv 1.6.6; the upstream C source it was based on
+is not distributed with this repository. pv's own shell test scripts, however,
+are vendored under `tests/shell/cases/` so the test suite is self-contained.
 
 ## Building
 
@@ -48,20 +50,28 @@ write lock, falling back to a per-tty lock file under `$TMPDIR`.
 
 ## Tests
 
-Two layers of tests are included:
+The test suite is fully self-contained — it does not depend on any external
+`pv` checkout. Three layers are included:
 
 1. **Unit tests** (`cargo test --lib`) cover the number parser, the option
    parser, and the display/format logic.
 2. **Integration tests** (`tests/integration.rs`) spawn the built binary. They
    port pv's own `tests/000`–`tests/020` shell scripts and add many more cases
    covering each CLI option.
+3. **Vendored shell tests** — pv's own test scripts are kept verbatim under
+   `tests/shell/cases/`, and `tests/shell/run.sh` runs them against the built
+   `rpv` binary. There is also `tests/shell/pty_cursor_test.py`, which drives
+   two `rpv -c` instances inside a real pseudo-terminal to verify cursor
+   coordination.
 
-The original shell tests are preserved verbatim under `thirdparty/pv/tests/`,
-and an adapted runner is provided at `tests/shell/run.sh` for running them
-against the Rust binary.
-
-Run everything with:
+Run the Rust tests with:
 
 ```sh
 cargo test
+```
+
+Run the vendored shell tests (after `cargo build --release`) with:
+
+```sh
+sh tests/shell/run.sh
 ```

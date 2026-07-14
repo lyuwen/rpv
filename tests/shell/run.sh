@@ -1,7 +1,9 @@
 #!/bin/sh
 #
-# Run pv's original shell test scripts (thirdparty/pv/tests) against the built
-# rpv binary. This is an adaptation of pv's autoconf/scripts/run-test.sh.
+# Run the vendored pv shell test scripts (tests/shell/cases) against the built
+# rpv binary. These are pv's own test scripts, kept in this repository so the
+# suite is self-contained and does not depend on any external pv checkout.
+# Adapted from pv's autoconf/scripts/run-test.sh.
 #
 # Usage: tests/shell/run.sh [path-to-rpv-binary] [test names...]
 #
@@ -30,7 +32,7 @@ if [ ! -x "$PROG" ]; then
 	exit 2
 fi
 
-SRCDIR="$ROOT/thirdparty/pv"
+CASEDIR="$HERE/cases"
 TESTS="$*"
 
 TMP1=$(mktemp 2>/dev/null) || TMP1=.tmp1
@@ -42,10 +44,10 @@ export PROG TMP1 TMP2 TMP3 TMP4
 
 FAIL=0
 
-test -n "$TESTS" || TESTS=$(ls "$SRCDIR/tests" | sort -n)
+test -n "$TESTS" || TESTS=$(ls "$CASEDIR" | sort -n)
 
 for SCRIPT in $TESTS; do
-	test -f "$SCRIPT" || SCRIPT="$SRCDIR/tests/$SCRIPT"
+	test -f "$SCRIPT" || SCRIPT="$CASEDIR/$SCRIPT"
 	test -f "$SCRIPT" || continue
 
 	printf '%-20s ' "$(basename "$SCRIPT"):"
